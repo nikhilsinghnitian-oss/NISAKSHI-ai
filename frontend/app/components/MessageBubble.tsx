@@ -158,13 +158,14 @@ export default function MessageBubble({ message, isStreaming }: Props) {
           </div>
         ) : (
           /* Markdown text response */
-          <div className="rounded-2xl rounded-bl-md border border-slate-700/50 bg-slate-800/55 px-5 py-4 shadow-sm shadow-black/10">
-            <div className="prose prose-invert prose-sm max-w-none break-words text-[13px] leading-7 text-slate-200 prose-headings:mb-3 prose-headings:mt-6 prose-headings:font-semibold prose-headings:tracking-tight prose-headings:text-slate-50 prose-p:my-3 prose-p:leading-7 prose-a:text-blue-300 prose-a:underline prose-a:decoration-blue-400/40 prose-strong:text-slate-100 prose-li:my-1 prose-li:marker:text-blue-300 prose-code:rounded-md prose-code:bg-slate-950/80 prose-code:px-1.5 prose-code:py-0.5 prose-code:text-blue-200 prose-pre:my-4 prose-pre:overflow-x-auto prose-pre:rounded-xl prose-pre:border prose-pre:border-slate-700/70 prose-pre:bg-slate-950 prose-table:block prose-table:w-full prose-table:overflow-x-auto prose-th:border prose-th:border-slate-700 prose-th:bg-slate-900 prose-th:px-3 prose-th:py-2 prose-td:border prose-td:border-slate-800 prose-td:px-3 prose-td:py-2">
-              <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                {message.content}
-              </ReactMarkdown>
+          <>
+            <div className="rounded-2xl rounded-bl-md border border-slate-700/50 bg-slate-800/55 px-5 py-4 shadow-sm shadow-black/10">
+              <div className="prose prose-invert prose-sm max-w-none break-words text-[13px] leading-7 text-slate-200 prose-headings:mb-3 prose-headings:mt-6 prose-headings:font-semibold prose-headings:tracking-tight prose-headings:text-slate-50 prose-p:my-3 prose-p:leading-7 prose-a:text-blue-300 prose-a:underline prose-a:decoration-blue-400/40 prose-strong:text-slate-100 prose-li:my-1 prose-li:marker:text-blue-300 prose-code:rounded-md prose-code:bg-slate-950/80 prose-code:px-1.5 prose-code:py-0.5 prose-code:text-blue-200 prose-pre:my-4 prose-pre:overflow-x-auto prose-pre:rounded-xl prose-pre:border prose-pre:border-slate-700/70 prose-pre:bg-slate-950 prose-table:block prose-table:w-full prose-table:overflow-x-auto prose-th:border prose-th:border-slate-700 prose-th:bg-slate-900 prose-th:px-3 prose-th:py-2 prose-td:border prose-td:border-slate-800 prose-td:px-3 prose-td:py-2">
+                <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                  {message.content}
+                </ReactMarkdown>
+              </div>
             </div>
-          </div>
           {!isStreaming && message.content.trim() && (
             <div className="mt-2 flex items-center gap-2 pl-1">
               <button
@@ -191,6 +192,7 @@ export default function MessageBubble({ message, isStreaming }: Props) {
               </button>
             </div>
           )}
+          </>
         )}
       </div>
     </div>
