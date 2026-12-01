@@ -12,6 +12,17 @@ interface Props {
 
 export default function MessageBubble({ message, isStreaming }: Props) {
   const [modalOpen, setModalOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  const copyResponse = async () => {
+    try {
+      await navigator.clipboard.writeText(message.content);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      setCopied(false);
+    }
+  };
 
   if (message.role === "user") {
     return (
@@ -147,13 +158,39 @@ export default function MessageBubble({ message, isStreaming }: Props) {
           </div>
         ) : (
           /* Markdown text response */
-          <div className="rounded-2xl rounded-bl-md border border-slate-700/40 bg-slate-800/50 px-5 py-4">
-            <div className="prose prose-invert prose-sm max-w-none text-slate-200 prose-headings:text-slate-100 prose-code:text-blue-300 prose-code:bg-slate-900 prose-pre:bg-slate-900 prose-pre:border prose-pre:border-slate-700">
+          <div className="rounded-2xl rounded-bl-md border border-slate-700/50 bg-slate-800/55 px-5 py-4 shadow-sm shadow-black/10">
+            <div className="prose prose-invert prose-sm max-w-none break-words text-[13px] leading-7 text-slate-200 prose-headings:mb-3 prose-headings:mt-6 prose-headings:font-semibold prose-headings:tracking-tight prose-headings:text-slate-50 prose-p:my-3 prose-p:leading-7 prose-a:text-blue-300 prose-a:underline prose-a:decoration-blue-400/40 prose-strong:text-slate-100 prose-li:my-1 prose-li:marker:text-blue-300 prose-code:rounded-md prose-code:bg-slate-950/80 prose-code:px-1.5 prose-code:py-0.5 prose-code:text-blue-200 prose-pre:my-4 prose-pre:overflow-x-auto prose-pre:rounded-xl prose-pre:border prose-pre:border-slate-700/70 prose-pre:bg-slate-950 prose-table:block prose-table:w-full prose-table:overflow-x-auto prose-th:border prose-th:border-slate-700 prose-th:bg-slate-900 prose-th:px-3 prose-th:py-2 prose-td:border prose-td:border-slate-800 prose-td:px-3 prose-td:py-2">
               <ReactMarkdown remarkPlugins={[remarkGfm]}>
                 {message.content}
               </ReactMarkdown>
             </div>
           </div>
+          {!isStreaming && message.content.trim() && (
+            <div className="mt-2 flex items-center gap-2 pl-1">
+              <button
+                type="button"
+                onClick={copyResponse}
+                className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] text-slate-500 transition-colors hover:bg-slate-800/70 hover:text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400/60"
+                aria-label="Copy response"
+                title="Copy response"
+              >
+                {copied ? (
+                  <>
+                    <span aria-hidden="true">✓</span>
+                    Copied
+                  </>
+                ) : (
+                  <>
+                    <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                      <rect x="8" y="8" width="12" height="12" rx="2" strokeWidth="1.7" />
+                      <path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3" strokeWidth="1.7" />
+                    </svg>
+                    Copy response
+                  </>
+                )}
+              </button>
+            </div>
+          )}
         )}
       </div>
     </div>

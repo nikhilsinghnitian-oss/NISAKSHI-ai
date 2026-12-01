@@ -99,6 +99,25 @@ def stream_text(
         if fb not in candidates:
             candidates.append(fb)
 
+    has_pdf_attachment = any(mime_type == "application/pdf" for _, mime_type, _ in (attachments or []))
+    document_guidance = (
+        " The user attached one or more documents. Treat their contents as the primary source "
+        "for document-specific questions. Read the supplied material carefully before answering, "
+        "preserve important names, numbers, equations, headings and qualifications, and clearly "
+        "separate what the document says from any additional explanation. If a question cannot "
+        "be answered from the supplied document, say so instead of guessing. Mention page numbers "
+        "only when they are clearly available in the supplied content; never invent page references. "
+        "For a summary, organize the response into useful headings and concise bullet points."
+        if attachments else ""
+    )
+    if has_pdf_attachment:
+        document_guidance += (
+            " At least one attachment is a PDF. Inspect the PDF content directly, including "
+            "tables and equations where readable. If it is scanned, partially unreadable, or "
+            "missing text, identify that limitation and ask for a clearer copy or page image "
+            "rather than pretending the content was extracted."
+        )
+
     config = types.GenerateContentConfig(
         system_instruction=(
             "You are a helpful, capable AI assistant for students and engineers. "
@@ -109,6 +128,7 @@ def stream_text(
             "show necessary steps, preserve question numbering, and state when an uploaded "
             "scan or part of a document is unreadable. Never invent details that are not "
             "visible or supported by the supplied material."
+            + document_guidance
         ),
         # Gemini 3.8 Flash defaults to medium thinking; low reduces time-to-first-token.
         thinking_config=types.ThinkingConfig(

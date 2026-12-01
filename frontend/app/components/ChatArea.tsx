@@ -93,6 +93,13 @@ export default function ChatArea({
     previousConversationIdRef.current = currentId;
   }, [conversation?.id]);
 
+  useEffect(() => {
+    if (mode === "study" && selectedFiles.length > 0) {
+      setSelectedFiles([]);
+      setAttachmentError("PDF and image analysis is available in General Chat. Study Mode requires verified academic retrieval.");
+    }
+  }, [mode, selectedFiles.length]);
+
   const addFiles = (incoming: File[]) => {
     if (!incoming.length) return;
     const next = [...selectedFiles];
@@ -136,9 +143,15 @@ export default function ChatArea({
   const handleSend = () => {
     const text = input.trim();
     if ((!text && selectedFiles.length === 0) || loading) return;
-    const prompt = text || "Please analyze the attached file(s) and explain the relevant content.";
+    if (mode === "study" && selectedFiles.length > 0) {
+      setAttachmentError("PDF and image analysis is available in General Chat. Study Mode requires verified academic retrieval.");
+      return;
+    }
+    const fileNames = selectedFiles.map((file) => file.name).join(", ");
+    const prompt = text || `Please analyze the attached file(s): ${fileNames}. Summarize the key points, explain important concepts, and help me ask questions about the documents.`;
     onSendMessage(prompt, selectedFiles, mode);
     setInput("");
+    setSelectedFiles([]);
     if (inputRef.current) inputRef.current.style.height = "24px";
     setAttachmentError("");
   };
@@ -146,7 +159,7 @@ export default function ChatArea({
   const handleDrop = (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault();
     setIsDragging(false);
-    if (!loading) addFiles(Array.from(event.dataTransfer.files));
+    if (!loading && mode === "general") addFiles(Array.from(event.dataTransfer.files));
   };
 
   const isImage = mode === "general" && selectedModel === "image";
@@ -163,14 +176,14 @@ export default function ChatArea({
       className="ns-chat-main relative flex min-w-0 flex-1 flex-col"
       onDragOver={(event) => {
         event.preventDefault();
-        if (!loading) setIsDragging(true);
+        if (!loading && mode === "general") setIsDragging(true);
       }}
       onDragLeave={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setIsDragging(false);
       }}
       onDrop={handleDrop}
     >
-      {isDragging && (
+      {isDragging && mode === "general" && (
         <div className="pointer-events-none absolute inset-3 z-30 flex items-center justify-center rounded-2xl border-2 border-dashed border-blue-400 bg-slate-950/90 text-sm font-medium text-blue-200 backdrop-blur-sm">
           Drop PDFs or images to attach
         </div>
@@ -318,12 +331,16 @@ export default function ChatArea({
                   key={`${file.name}-${file.lastModified}-${index}`}
                   className="flex max-w-full items-center gap-2 rounded-xl border border-slate-700/70 bg-slate-900 px-3 py-2"
                 >
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-500/10 text-sm">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-500/10 text-base">
                     {file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf") ? "📄" : "🖼️"}
                   </span>
                   <span className="min-w-0">
-                    <span className="block max-w-[210px] truncate text-xs text-slate-200">{file.name}</span>
-                    <span className="block text-[10px] text-slate-500">{formatBytes(file.size)}</span>
+                    <span className="block max-w-[210px] truncate text-xs font-medium text-slate-200">{file.name}</span>
+                    <span className="mt-0.5 flex items-center gap-2 text-[10px] text-slate-500">
+                      <span>{file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf") ? "PDF DOCUMENT" : "IMAGE"}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{formatBytes(file.size)}</span>
+                    </span>
                   </span>
                   <button
                     type="button"
@@ -348,9 +365,9 @@ export default function ChatArea({
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              disabled={loading || selectedFiles.length >= MAX_FILES}
+              disabled={loading || mode === "study" || selectedFiles.length >= MAX_FILES}
               aria-label="Attach PDF or image"
-              title="Attach PDF or image"
+              title={mode === "study" ? "Document uploads are available in General Chat" : "Attach PDF or image"}
               className="mb-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-slate-400 transition-colors hover:bg-slate-800 hover:text-blue-300 disabled:opacity-40"
             >
               <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -395,12 +412,14 @@ export default function ChatArea({
               )}
             </button>
           </div>
-          <div className="mt-2 flex items-center justify-between gap-3">
-            <p className="text-[10px] text-slate-600">
-              PDF, JPG, PNG, WEBP · Up to 5 files · 4 MB total
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <p className="text-[10px] text-slate-500">
+              {mode === "study"
+                ? "PDF and image analysis is available in General Chat. Study Mode requires verified academic retrieval."
+                : "PDF, JPG, PNG, WEBP · Up to 5 files · 4 MB total"}
             </p>
-            <p className="text-[10px] text-slate-700">
-              Files stay in this chat session; reattach after refresh.
+            <p className="text-[10px] text-slate-600">
+              Attachments are available in this chat session; reattach after refresh.
             </p>
           </div>
           <p className="mt-1 text-center text-[10px] text-slate-700">
