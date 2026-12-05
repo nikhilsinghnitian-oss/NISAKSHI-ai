@@ -599,3 +599,24 @@ a { color: inherit; text-decoration: none; }
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
   .ns-particles { display: none; }
 }
+
+/* Clear upload affordance in the landing-page product preview */
+.ns-preview-upload {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin-left: auto;
+  padding: 6px 8px;
+  border: 1px solid rgba(126,147,255,.22);
+  border-radius: 8px;
+  color: #b7c4ff;
+  background: rgba(79,124,255,.09);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: .02em;
+  white-space: nowrap;
+}
+@media (max-width: 430px) {
+  .ns-preview-upload { padding: 5px 6px; font-size: 7px; }
+}
