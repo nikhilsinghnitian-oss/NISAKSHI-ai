@@ -45,11 +45,11 @@ export default function CinematicLanding() {
     }
 
     const schedule: Array<[EntrancePhase, number]> = [
-      ["logo", 420],
-      ["brand", 1150],
-      ["pulse", 1750],
-      ["transition", 2450],
-      ["complete", 3150],
+      ["logo", 300],
+      ["brand", 740],
+      ["pulse", 1120],
+      ["transition", 1580],
+      ["complete", 2050],
     ];
     const timers = schedule.map(([nextPhase, delay]) =>
       window.setTimeout(() => {
@@ -196,7 +196,7 @@ export default function CinematicLanding() {
             </h1>
 
             <p className="ns-hero-lede">
-              An AI workspace for open-ended thinking, research and creation—with a separate academic experience built around your college and verified study material.
+              Explore ideas, research and create in General Chat. Attach PDFs, lecture notes or images and ask questions about them, with a separate Study Mode designed for college-focused learning.
             </p>
 
             <div className="ns-hero-actions">
@@ -211,7 +211,7 @@ export default function CinematicLanding() {
             <div className="ns-proof-row">
               <span><i className="ns-proof-icon">✦</i> Open-ended AI</span>
               <span><i className="ns-proof-icon">⌁</i> Source-aware study</span>
-              <span><i className="ns-proof-icon">◈</i> One saved workspace</span>
+              <span><i className="ns-proof-icon">▤</i> PDF & image uploads</span>
             </div>
           </section>
 
@@ -286,8 +286,8 @@ export default function CinematicLanding() {
               )}
 
               <div className="ns-preview-composer">
-                <span>Message NISAKSHI...</span>
-                <span className="ns-composer-plus">＋</span>
+                <span>Ask about your notes or ideas...</span>
+                <span className="ns-preview-upload">＋ PDF · Images</span>
                 <span className="ns-composer-send">↑</span>
               </div>
               <p className="ns-preview-footnote">Illustrative interface preview · Not a live conversation</p>
