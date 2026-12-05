@@ -72,7 +72,8 @@ export default function ChatArea({
   const [isDragging, setIsDragging] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const pdfInputRef = useRef<HTMLInputElement>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
   const previousConversationIdRef = useRef<string | null>(null);
 
   const lastMsg = messages[messages.length - 1];
@@ -190,10 +191,21 @@ export default function ChatArea({
       )}
 
       <input
-        ref={fileInputRef}
+        ref={pdfInputRef}
         type="file"
         multiple
-        accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
+        accept=".pdf,application/pdf"
+        className="hidden"
+        onChange={(event) => {
+          addFiles(Array.from(event.target.files || []));
+          event.target.value = "";
+        }}
+      />
+      <input
+        ref={imageInputRef}
+        type="file"
+        multiple
+        accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
         className="hidden"
         onChange={(event) => {
           addFiles(Array.from(event.target.files || []));
@@ -324,6 +336,37 @@ export default function ChatArea({
       {/* Composer */}
       <div className="ns-composer-dock border-t border-slate-800/60 bg-slate-950 px-4 py-4">
         <div className="mx-auto max-w-3xl">
+          {mode === "general" && (
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              <span className="mr-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Attach to message</span>
+              <button
+                type="button"
+                onClick={() => pdfInputRef.current?.click()}
+                disabled={loading || selectedFiles.length >= MAX_FILES}
+                className="inline-flex min-h-9 items-center gap-2 rounded-xl border border-blue-400/20 bg-blue-500/10 px-3 py-2 text-xs font-semibold text-blue-200 transition hover:border-blue-300/40 hover:bg-blue-500/15 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <span aria-hidden="true">📄</span>
+                Attach PDF
+              </button>
+              <button
+                type="button"
+                onClick={() => imageInputRef.current?.click()}
+                disabled={loading || selectedFiles.length >= MAX_FILES}
+                className="inline-flex min-h-9 items-center gap-2 rounded-xl border border-violet-400/20 bg-violet-500/10 px-3 py-2 text-xs font-semibold text-violet-200 transition hover:border-violet-300/40 hover:bg-violet-500/15 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <span aria-hidden="true">🖼️</span>
+                Attach image
+              </button>
+              <span className="text-[10px] text-slate-500">
+                {selectedFiles.length > 0 ? `${selectedFiles.length}/${MAX_FILES} attached` : "PDF notes, scanned pages or photos"}
+              </span>
+            </div>
+          )}
+          {mode === "study" && (
+            <p className="mb-3 text-[10px] text-cyan-200/70">
+              Need to upload a file? Switch to General Chat to attach PDFs or images.
+            </p>
+          )}
           {selectedFiles.length > 0 && (
             <div className="mb-3 flex flex-wrap gap-2">
               {selectedFiles.map((file, index) => (
@@ -362,18 +405,6 @@ export default function ChatArea({
           )}
 
           <div className="ns-composer flex items-end gap-2 rounded-2xl border border-slate-700/60 bg-slate-900 px-3 py-3 transition-colors focus-within:border-blue-500/40">
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={loading || mode === "study" || selectedFiles.length >= MAX_FILES}
-              aria-label="Attach PDF or image"
-              title={mode === "study" ? "Document uploads are available in General Chat" : "Attach PDF or image"}
-              className="mb-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-slate-400 transition-colors hover:bg-slate-800 hover:text-blue-300 disabled:opacity-40"
-            >
-              <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.7} d="M15.5 6.5l-6.8 6.8a2.25 2.25 0 103.18 3.18l7.07-7.07a4 4 0 00-5.66-5.66L5.87 11.2a5.75 5.75 0 108.13 8.13l5.3-5.3" />
-              </svg>
-            </button>
             <textarea
               ref={inputRef}
               rows={1}
@@ -419,7 +450,7 @@ export default function ChatArea({
                 : "PDF, JPG, PNG, WEBP · Up to 5 files · 4 MB total"}
             </p>
             <p className="text-[10px] text-slate-600">
-              Attachments are available in this chat session; reattach after refresh.
+              Files are analyzed with your message; reattach them after refreshing the chat.
             </p>
           </div>
           <p className="mt-1 text-center text-[10px] text-slate-700">
