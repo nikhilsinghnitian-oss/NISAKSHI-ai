@@ -65,6 +65,7 @@ export default function ChatPage() {
   const [loading, setLoading] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [ready, setReady] = useState(false);
+  const [storageUnavailable, setStorageUnavailable] = useState(false);
 
   // Prevent history-loading requests from overwriting messages in a live stream.
   const skipNextMessageLoadRef = useRef<string | null>(null);
@@ -116,10 +117,19 @@ export default function ChatPage() {
       const res = await fetch("/api/conversations");
       if (res.ok) {
         const data = await res.json();
-        setConversations(data.conversations || []);
+        setConversations((current) => [
+          ...(data.conversations || []),
+          ...current.filter((conversation) => conversation.id.startsWith("local-")),
+        ]);
+        setStorageUnavailable((current) =>
+          current || conversations.some((conversation) => conversation.id.startsWith("local-"))
+        );
+      } else {
+        setStorageUnavailable(true);
       }
     } catch (err) {
       console.error("Failed to load conversations:", err);
+      setStorageUnavailable(true);
     } finally {
       setReady(true);
     }
@@ -135,6 +145,7 @@ export default function ChatPage() {
   }, [status, loadConversations, router]);
 
   const loadMessages = useCallback(async (id: string) => {
+    if (id.startsWith("local-")) return;
     const version = ++messageLoadVersionRef.current;
     const res = await fetch(`/api/conversations/${id}`);
     if (!res.ok) return;
@@ -164,20 +175,36 @@ export default function ChatPage() {
     }
   }, [activeId, loadMessages]);
 
-  const createConversation = async (title: string = "New Chat") => {
-    const res = await fetch("/api/conversations", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title }),
-    });
-    if (!res.ok) return null;
-    const data = await res.json();
-    return data.conversation as DbConversation;
+  const createConversation = async (title: string = "New Chat"): Promise<DbConversation> => {
+    try {
+      const res = await fetch("/api/conversations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setStorageUnavailable(false);
+        return data.conversation as DbConversation;
+      }
+    } catch (error) {
+      console.warn("Conversation storage is unavailable; starting a temporary chat.", error);
+    }
+
+    // Keep the chat and file-analysis flow usable in Preview without a database.
+    // Temporary conversations exist only in this browser session and are not persisted.
+    setStorageUnavailable(true);
+    const now = new Date().toISOString();
+    return {
+      id: `local-${crypto.randomUUID()}`,
+      title,
+      createdAt: now,
+      updatedAt: now,
+    };
   };
 
   const handleNewChat = async (initialMode: ChatMode = "general") => {
     const conv = await createConversation("New Chat");
-    if (!conv) return;
     setConversations((prev) => [conv, ...prev]);
     skipNextMessageLoadRef.current = conv.id;
     setActiveId(conv.id);
@@ -198,7 +225,9 @@ export default function ChatPage() {
   };
 
   const handleDeleteChat = async (id: string) => {
-    await fetch(`/api/conversations/${id}`, { method: "DELETE" });
+    if (!id.startsWith("local-")) {
+      await fetch(`/api/conversations/${id}`, { method: "DELETE" });
+    }
     setConversations((prev) => prev.filter((c) => c.id !== id));
     setConversationModes((prev) => {
       const next = { ...prev };
@@ -239,6 +268,14 @@ export default function ChatPage() {
   };
 
   const handleRenameChat = async (id: string, newTitle: string) => {
+    if (id.startsWith("local-")) {
+      setConversations((prev) =>
+        prev.map((conversation) =>
+          conversation.id === id ? { ...conversation, title: newTitle } : conversation
+        )
+      );
+      return;
+    }
     const res = await fetch(`/api/conversations/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -257,6 +294,7 @@ export default function ChatPage() {
     model?: string,
     extras?: { imageUrl?: string; type?: "text" | "image" }
   ) => {
+    if (conversationId.startsWith("local-")) return;
     await fetch("/api/messages", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -280,11 +318,7 @@ export default function ChatPage() {
     let convId = activeId;
     if (!convId) {
       const title = genTitle(text);
-      const conv = await createConversation(title).catch(() => null);
-      if (!conv) {
-        sendInProgressRef.current = false;
-        return;
-      }
+      const conv = await createConversation(title);
       convId = conv.id;
       setConversations((prev) => [conv, ...prev]);
       skipNextMessageLoadRef.current = convId;
@@ -508,6 +542,7 @@ export default function ChatPage() {
         onUpdateMode={handleUpdateMode}
         onUpdateModel={handleUpdateModel}
         onToggleSidebar={() => setSidebarOpen((prev) => !prev)}
+        storageWarning={storageUnavailable}
       />
     </div>
   );
