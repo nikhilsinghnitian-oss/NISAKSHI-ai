@@ -18,6 +18,7 @@ interface Props {
   onUpdateMode: (mode: ChatMode) => void;
   onUpdateModel: (model: string | undefined) => void;
   onToggleSidebar: () => void;
+  storageWarning: boolean;
 }
 
 const SUGGESTIONS = [
@@ -65,6 +66,7 @@ export default function ChatArea({
   onUpdateMode,
   onUpdateModel,
   onToggleSidebar,
+  storageWarning,
 }: Props) {
   const [input, setInput] = useState("");
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
@@ -336,6 +338,14 @@ export default function ChatArea({
       {/* Composer */}
       <div className="ns-composer-dock border-t border-slate-800/60 bg-slate-950 px-4 py-4">
         <div className="mx-auto max-w-3xl">
+          {storageWarning && (
+            <div
+              role="status"
+              className="mb-3 rounded-xl border border-amber-400/20 bg-amber-400/5 px-3 py-2 text-[11px] leading-relaxed text-amber-100/80"
+            >
+              Temporary chat mode: PDF and image analysis can still run, but chat history is not being saved because the Preview database is not connected. Do not refresh this chat until you have finished.
+            </div>
+          )}
           {mode === "general" && (
             <div className="mb-3 flex flex-wrap items-center gap-2">
               <span className="mr-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Attach to message</span>
