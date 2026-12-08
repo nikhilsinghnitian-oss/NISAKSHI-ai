@@ -3,6 +3,13 @@ import crypto from "crypto";
 const SECRET = process.env.AUTH_SECRET || "";
 const TOKEN_TTL_SECONDS = 60; // 60 second short-lived tokens
 
+export function serviceUserIdFromEmail(email: string): string {
+  return crypto
+    .createHash("sha256")
+    .update(email.trim().toLowerCase())
+    .digest("hex");
+}
+
 export async function createToken(userId: string): Promise<string> {
   const now = Math.floor(Date.now() / 1000);
   const payload = JSON.stringify({
