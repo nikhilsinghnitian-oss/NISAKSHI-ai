@@ -1,7 +1,6 @@
 import { auth } from "@/auth";
-import { createToken } from "@/app/lib/auth-token";
+import { createToken, serviceUserIdFromEmail } from "@/app/lib/auth-token";
 import { NextResponse } from "next/server";
-import { prisma } from "@/app/lib/db";
 
 export const runtime = "nodejs";
 
@@ -135,18 +134,10 @@ export async function POST(req: Request) {
     );
   }
 
-  const user = await prisma.user.upsert({
-    where: { email: session.user.email },
-    update: {},
-    create: {
-      email: session.user.email,
-      name: session.user.name,
-      image: session.user.image,
-    },
-    select: { id: true },
-  });
+  // A short-lived HMAC service token is derived from the authenticated account.
+  // This keeps file analysis available in Preview even when conversation storage is not configured.
+  const token = await createToken(serviceUserIdFromEmail(session.user.email));
 
-  const token = await createToken(user.id);
   const backendForm = new FormData();
   backendForm.append("message", message.trim());
   if (model) backendForm.append("model", model);
