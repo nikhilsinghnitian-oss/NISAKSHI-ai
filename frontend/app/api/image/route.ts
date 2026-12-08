@@ -1,7 +1,6 @@
 import { auth } from "@/auth";
-import { createToken } from "@/app/lib/auth-token";
+import { createToken, serviceUserIdFromEmail } from "@/app/lib/auth-token";
 import { NextResponse } from "next/server";
-import { prisma } from "@/app/lib/db";
 
 const configuredBackendUrl = process.env.BACKEND_URL?.trim();
 const BACKEND_URL =
@@ -40,16 +39,7 @@ export async function POST(req: Request) {
     );
   }
 
-  const user = await prisma.user.upsert({
-    where: { email: session.user.email },
-    update: {},
-    create: {
-      email: session.user.email,
-      name: session.user.name,
-      image: session.user.image,
-    },
-    select: { id: true },
-  });
+  const token = await createToken(serviceUserIdFromEmail(session.user.email));
 
   const body = await req.json().catch(() => ({}));
   const { prompt } = body;
@@ -63,7 +53,6 @@ export async function POST(req: Request) {
     );
   }
 
-  const token = await createToken(user.id);
 
   try {
     const backendRes = await fetch(`${BACKEND_URL.replace(/\/+$/, "")}/image/generate`, {
