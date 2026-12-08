@@ -111,7 +111,7 @@ export default function ChatArea({
     for (const file of incoming) {
       const extension = file.name.split(".").pop()?.toLowerCase() || "";
       const expectedType = ACCEPTED_TYPES[extension];
-      if (!expectedType || (file.type && file.type !== expectedType)) {
+      if (!expectedType || (file.type && file.type !== expectedType && file.type !== "application/octet-stream")) {
         error = `${file.name}: only PDF, JPG, PNG and WEBP files are supported.`;
         continue;
       }
