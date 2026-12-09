@@ -20,12 +20,10 @@ logger = logging.getLogger(__name__)
 TEXT_MODEL = os.getenv("GEMINI_TEXT_MODEL", "gemini-3.5-flash")
 
 TEXT_FALLBACKS = [
-    # Prefer the faster Flash-Lite model and widely available stable fallbacks
-    # before retrying the model that recently returned 503/high-demand errors.
-    "gemini-3.5-flash-lite",
-    "gemini-2.5-flash",
-    "gemini-2.5-flash-lite",
+    # Current stable text models. Keep fallbacks on supported Flash generations.
     "gemini-3.8-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite",
 ]
 
 # ─── Image model configuration ───
@@ -80,6 +78,22 @@ def _classify_error(err: str) -> str:
     return "AI service is temporarily unavailable. Please try again."
 
 
+def _extract_response_text(response) -> str:
+    """Extract text even when the SDK's convenience .text property is empty."""
+    direct_text = getattr(response, "text", None)
+    if isinstance(direct_text, str) and direct_text.strip():
+        return direct_text.strip()
+
+    fragments: list[str] = []
+    for candidate in getattr(response, "candidates", None) or []:
+        content = getattr(candidate, "content", None)
+        for part in getattr(content, "parts", None) or []:
+            part_text = getattr(part, "text", None)
+            if isinstance(part_text, str) and part_text:
+                fragments.append(part_text)
+    return "\n".join(fragments).strip()
+
+
 def stream_text(
     client: genai.Client,
     message: str,
@@ -87,19 +101,20 @@ def stream_text(
     attachments: list[tuple[str, str, bytes]] | None = None,
 ):
     """
-    Generator that yields text chunks from Gemini streaming.
-    Yields dicts: {"text": str} or {"error": str}.
-
-    If the primary model is rate-limited, automatically tries fallback
-    models before returning an error.
+    Stream text-only requests. For PDF/image attachments, use a complete
+    GenerateContent response first: some multimodal streaming responses can
+    finish without yielding text chunks, leaving the UI with an empty answer.
     """
     primary = model or TEXT_MODEL
     candidates = [primary]
-    for fb in TEXT_FALLBACKS:
-        if fb not in candidates:
-            candidates.append(fb)
+    for fallback in TEXT_FALLBACKS:
+        if fallback not in candidates:
+            candidates.append(fallback)
 
-    has_pdf_attachment = any(mime_type == "application/pdf" for _, mime_type, _ in (attachments or []))
+    has_pdf_attachment = any(
+        mime_type == "application/pdf"
+        for _, mime_type, _ in (attachments or [])
+    )
     document_guidance = (
         " The user attached one or more documents. Treat their contents as the primary source "
         "for document-specific questions. Read the supplied material carefully before answering, "
@@ -130,72 +145,127 @@ def stream_text(
             "visible or supported by the supplied material."
             + document_guidance
         ),
-        # Gemini 3.8 Flash defaults to medium thinking; low reduces time-to-first-token.
         thinking_config=types.ThinkingConfig(
             thinking_level=types.ThinkingLevel.LOW
         ),
-        # Keep ordinary responses bounded without making them unnecessarily long.
         max_output_tokens=4096,
-        # Bound a stalled first-token response so one provider request cannot
-        # leave the chat waiting for Vercel's full 300-second function limit.
         http_options=types.HttpOptions(timeout=60000),
     )
 
-    last_error = ""
+    contents = [
+        types.Part.from_text(
+            text=(
+                message.strip()
+                or "Please analyze the attached file(s) and explain the relevant content."
+            )
+        ),
+        *[
+            part
+            for filename, mime_type, data in (attachments or [])
+            for part in (
+                types.Part.from_text(text=f"Attached file: {filename}"),
+                types.Part.from_bytes(data=data, mime_type=mime_type),
+            )
+        ],
+    ]
 
+    # Documents and images use a complete response to avoid an empty SSE stream.
+    # Keep this path to at most three model attempts to stay within function limits.
+    if attachments:
+        last_error = ""
+        for target_model in candidates[:3]:
+            try:
+                logger.info("Analyzing attachment with model: %s", target_model)
+                response = client.models.generate_content(
+                    model=target_model,
+                    contents=contents,
+                    config=config,
+                )
+                response_text = _extract_response_text(response)
+                if response_text:
+                    yield {"text": response_text}
+                    return
+
+                last_error = "The model returned no text for the attachment."
+                finish_reasons = [
+                    str(getattr(candidate, "finish_reason", "unknown"))
+                    for candidate in (getattr(response, "candidates", None) or [])
+                ]
+                logger.warning(
+                    "Attachment response contained no text; model=%s finish_reasons=%s",
+                    target_model,
+                    finish_reasons,
+                )
+            except Exception as error:
+                error_text = str(error)
+                logger.error(
+                    "Gemini attachment error on %s: %s",
+                    target_model,
+                    error_text,
+                )
+                last_error = error_text
+                if (
+                    _is_rate_limit(error_text)
+                    or "404" in error_text
+                    or "NOT_FOUND" in error_text
+                ):
+                    continue
+                yield {"error": _classify_error(error_text)}
+                return
+
+        if _is_rate_limit(last_error):
+            yield {"error": "AI generation is temporarily rate limited. Please try again in a moment."}
+        elif last_error:
+            yield {
+                "error": (
+                    "The AI model could not extract readable text from this attachment. "
+                    "Try a smaller PDF or upload the relevant pages as images."
+                )
+            }
+        else:
+            yield {"error": "AI service is temporarily unavailable. Please try again."}
+        return
+
+    # Text-only requests retain progressive streaming.
+    last_error = ""
     for target_model in candidates:
         try:
-            logger.info(f"Trying text model: {target_model}")
+            logger.info("Trying text model: %s", target_model)
             got_data = False
             for chunk in client.models.generate_content_stream(
                 model=target_model,
-                contents=[
-                    types.Part.from_text(
-                        text=(
-                            message.strip()
-                            or "Please analyze the attached file(s) and explain the relevant content."
-                        )
-                    ),
-                    *[
-                        part
-                        for filename, mime_type, data in (attachments or [])
-                        for part in (
-                            types.Part.from_text(text=f"Attached file: {filename}"),
-                            types.Part.from_bytes(data=data, mime_type=mime_type),
-                        )
-                    ],
-                ],
+                contents=contents,
                 config=config,
             ):
-                text = chunk.text
-                if text:
+                chunk_text = getattr(chunk, "text", None)
+                if chunk_text:
                     got_data = True
-                    yield {"text": text}
-            # If we successfully streamed data, we're done
+                    yield {"text": chunk_text}
+
             if got_data:
                 return
-            # Empty stream — try next model
-            logger.warning(f"{target_model} returned empty stream, trying next")
+
+            logger.warning("%s returned empty stream, trying next", target_model)
             last_error = "AI service returned an empty response."
             continue
 
-        except Exception as e:
-            err = str(e)
-            logger.error(f"Gemini text error on {target_model}: {err}")
+        except Exception as error:
+            error_text = str(error)
+            logger.error("Gemini text error on %s: %s", target_model, error_text)
 
-            if _is_rate_limit(err):
-                # This model's quota is exhausted — try the next one
-                last_error = err
-                logger.info(f"{target_model} rate limited, trying next fallback")
+            if _is_rate_limit(error_text):
+                last_error = error_text
+                logger.info("%s rate limited, trying next fallback", target_model)
                 continue
 
-            # Non-rate-limit errors are not retryable across models
-            yield {"error": _classify_error(err)}
+            yield {"error": _classify_error(error_text)}
             return
 
-    # All models exhausted
-    logger.error(f"All text models exhausted. Last error: {last_error}")
+    logger.error("All text models exhausted. Last error: %s", last_error)
     yield {"error": "AI generation is temporarily rate limited. Please try again in a moment."}
+
+
+
 
 
 def generate_image(client: genai.Client, prompt: str, model: str | None = None) -> dict:
