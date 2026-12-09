@@ -60,6 +60,9 @@ export async function POST(req: Request) {
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${token}`,
+        ...(process.env.BACKEND_PROTECTION_BYPASS_SECRET
+          ? { "x-vercel-protection-bypass": process.env.BACKEND_PROTECTION_BYPASS_SECRET }
+          : {}),
       },
       body: JSON.stringify({ prompt: prompt.trim() }),
       cache: "no-store",
