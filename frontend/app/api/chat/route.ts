@@ -149,6 +149,9 @@ export async function POST(req: Request) {
       method: "POST",
       headers: {
         Authorization: `Bearer ${token}`,
+        ...(process.env.BACKEND_PROTECTION_BYPASS_SECRET
+          ? { "x-vercel-protection-bypass": process.env.BACKEND_PROTECTION_BYPASS_SECRET }
+          : {}),
       },
       body: backendForm,
       cache: "no-store",
