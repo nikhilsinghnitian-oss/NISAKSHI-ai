@@ -54,9 +54,15 @@ export async function GET() {
       method: "GET",
       cache: "no-store",
       signal: AbortSignal.timeout(8000),
+      headers: process.env.BACKEND_PROTECTION_BYPASS_SECRET
+        ? { "x-vercel-protection-bypass": process.env.BACKEND_PROTECTION_BYPASS_SECRET }
+        : undefined,
     });
+    const healthPayload = await response.json().catch(() => null);
 
-    if (!response.ok) {
+    // A Vercel SSO redirect can end at a 200 login page. Require the FastAPI
+    // health payload itself so an authentication wall is never reported as healthy.
+    if (!response.ok || healthPayload?.status !== "healthy" || healthPayload?.gemini_configured !== true) {
       return NextResponse.json(
         {
           ok: false,
